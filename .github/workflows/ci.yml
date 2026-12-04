@@ -22,7 +22,7 @@ jobs:
           coverage: none
       - run: find public src tests scripts -name '*.php' -exec php -l {} \;
       - run: php tests/run.php
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.14'
       - name: Build release container
