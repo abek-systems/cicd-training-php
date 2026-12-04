@@ -8,7 +8,7 @@ Create `staging` and `training-production` environments, restricted to branch `m
 
 ## Backend hosting
 
-Use a company-designated Linux training host with Docker Engine, Bash, gzip, sha256sum, curl and Python 3.11+. The deploy user needs Docker access, which is effectively host-administrator access: use a dedicated training machine, not the live company website or LMS server. This repository does not provision a server or incur hosting charges. An existing suitable host may avoid additional hosting cost; any new service requires a separate company decision.
+Use a company-designated Linux x86_64 training host with Docker Engine, Bash, gzip, sha256sum, curl and Python 3.11+. The deploy user needs Docker access, which is effectively host-administrator access: use a dedicated training machine, not the live company website or LMS server. This repository does not provision a server or incur hosting charges. An existing suitable host may avoid additional hosting cost; any new service requires a separate company decision.
 
 Provide separate HTTPS staging and training-production hostnames through a reverse proxy. Containers bind to **127.0.0.1** only. Suggested ports: PHP 8081/8082; Django 8083/8084. Never expose the development server publicly.
 

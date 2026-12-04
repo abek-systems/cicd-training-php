@@ -5,6 +5,7 @@ on:
     branches: [main]
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: false
@@ -58,6 +59,6 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     with:
       target: staging
-      source_run: ${{ github.run_id }}
+      source_run: ${{ fromJSON(github.run_id) }}
       sha: ${{ github.sha }}
     secrets: inherit
