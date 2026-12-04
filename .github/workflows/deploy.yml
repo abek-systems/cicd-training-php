@@ -1,0 +1,71 @@
+name: Deploy retained container
+on:
+  workflow_call:
+    inputs:
+      target:
+        required: true
+        type: string
+      source_run:
+        required: true
+        type: number
+      sha:
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: deployment-${{ inputs.target }}
+      cancel-in-progress: false
+    environment:
+      name: ${{ inputs.target }}
+      url: ${{ vars.DEPLOY_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-${{ inputs.sha }}
+          path: release
+          run-id: ${{ inputs.source_run }}
+          github-token: ${{ github.token }}
+      - name: Deploy and verify container on training host
+        run: python scripts/deploy.py
+        env:
+          php_NAME: abek-php
+          TARGET: ${{ inputs.target }}
+          EXPECTED_SHA: ${{ inputs.sha }}
+          CONTAINER_PORT: '80'
+          SSH_HOST: ${{ vars.SSH_HOST }}
+          SSH_USER: ${{ vars.SSH_USER }}
+          SSH_PORT: ${{ vars.SSH_PORT }}
+          HOST_PORT: ${{ vars.HOST_PORT }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      - name: Verify public deployed commit
+        run: python scripts/smoke.py | tee deployment-proof.json
+        env:
+          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
+          EXPECTED_SHA: ${{ inputs.sha }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proof-${{ inputs.target }}-${{ github.run_id }}
+          path: deployment-proof.json
+          retention-days: 30
+      - name: Record evidence
+        env:
+          SHA: ${{ inputs.sha }}
+          TARGET: ${{ inputs.target }}
+          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
+        run: |
+          echo "### Verified $TARGET" >> "$GITHUB_STEP_SUMMARY"
+          echo "Commit: $SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "URL: $DEPLOY_URL" >> "$GITHUB_STEP_SUMMARY"

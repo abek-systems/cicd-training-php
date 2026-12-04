@@ -1,0 +1,46 @@
+name: Promote or roll back training production
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: Successful main CI and staging run ID (7-day release retention)
+        required: true
+        type: string
+      purpose:
+        type: choice
+        description: Deployment purpose
+        options: [release, rollback]
+        default: release
+permissions:
+  contents: read
+  actions: read
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+      run: ${{ steps.source.outputs.run }}
+    steps:
+      - uses: actions/github-script@v7
+        id: source
+        env:
+          SOURCE_RUN: ${{ inputs.source_run }}
+        with:
+          script: |
+            if (!/^\d+$/.test(process.env.SOURCE_RUN)) throw new Error('Enter a numeric run ID');
+            const {data: run} = await github.rest.actions.getWorkflowRun({...context.repo, run_id: Number(process.env.SOURCE_RUN)});
+            if (run.path !== '.github/workflows/ci.yml' || run.event !== 'push' || run.head_branch !== 'main' || run.conclusion !== 'success' || run.head_repository.full_name !== `${context.repo.owner}/${context.repo.repo}`) throw new Error('Expected successful main CI from this repository');
+            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {...context.repo, run_id: run.id, per_page: 100});
+            if (!jobs.some(job => job.name.startsWith('staging /') && job.conclusion === 'success')) throw new Error('Staging deployment must have passed; CI-only runs cannot be promoted');
+            core.setOutput('sha', run.head_sha);
+            core.setOutput('run', String(run.id));
+            await core.summary.addHeading('Selected release').addRaw(`Commit: ${run.head_sha}\n\nSource: ${run.html_url}\n`).write();
+  production:
+    needs: validate
+    uses: ./.github/workflows/deploy.yml
+    with:
+      target: training-production
+      source_run: ${{ fromJSON(needs.validate.outputs.run) }}
+      sha: ${{ needs.validate.outputs.sha }}
+    secrets: inherit

@@ -1,0 +1,13 @@
+services:
+  staging:
+    build:
+      context: .
+      args:
+        BUILD_COMMIT: local-staging
+    ports: ["127.0.0.1:8081:80"]
+  training-production:
+    build:
+      context: .
+      args:
+        BUILD_COMMIT: local-production
+    ports: ["127.0.0.1:8082:80"]
