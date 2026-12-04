@@ -1,4 +1,4 @@
-FROM php:8.4-apache
+FROM php:8.6-apache
 RUN a2enmod rewrite
 COPY src /var/www/src
 COPY public /var/www/html
